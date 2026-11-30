@@ -167,6 +167,45 @@ class StockiaPlatformIntegrationTest {
     }
 
     @Test
+    void theFreePlanLimitsUsersAndTheForecastUntilAPaidPlanIsBought() throws Exception {
+        var email = "plan-" + UUID.randomUUID().toString().substring(0, 8) + "@example.com";
+        var registration = mockMvc.perform(post("/api/v1/restaurant-registrations").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"Luis Rojas\",\"restaurantName\":\"El Huarique\",\"email\":\"%s\",\"password\":\"secret123\"}"
+                                .formatted(email)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        var token = "Bearer " + json(registration).get("token").asText();
+        mockMvc.perform(get("/api/v1/subscriptions/current/limits").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.planName").value("Esencial"))
+                .andExpect(jsonPath("$.maxUsers").value(1))
+                .andExpect(jsonPath("$.maxSupplies").value(50))
+                .andExpect(jsonPath("$.demandForecast").value(false));
+        var member = "{\"fullName\":\"Rosa Diaz\",\"email\":\"member-%s\",\"role\":\"EMPLOYEE\"}".formatted(email);
+        mockMvc.perform(post("/api/v1/users").header(HttpHeaders.AUTHORIZATION, token).contentType(MediaType.APPLICATION_JSON).content(member))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.title").value("PlanLimitReached"));
+        mockMvc.perform(post("/api/v1/demand-forecasts").header(HttpHeaders.AUTHORIZATION, token).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"horizonDays\":7}"))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.title").value("PlanUpgradeRequired"));
+
+        var plans = json(mockMvc.perform(get("/api/v1/plans")).andReturn().getResponse().getContentAsString());
+        var profesional = plans.get(1).get("id").asLong();
+        var checkout = mockMvc.perform(post("/api/v1/subscriptions/stripe-checkout").header(HttpHeaders.AUTHORIZATION, token)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"planId\":%d}".formatted(profesional)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.url").value(containsString("checkout=success")))
+                .andReturn().getResponse().getContentAsString();
+        var sessionId = json(checkout).get("sessionId").asText();
+        mockMvc.perform(post("/api/v1/subscriptions/stripe-checkout/%s/confirmation".formatted(sessionId)).header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.planId").value(profesional))
+                .andExpect(jsonPath("$.paymentMethod").value("STRIPE"));
+        mockMvc.perform(post("/api/v1/subscriptions/stripe-checkout/sim_unknown/confirmation").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isPaymentRequired()).andExpect(jsonPath("$.title").value("CheckoutNotPaid"));
+        mockMvc.perform(post("/api/v1/users").header(HttpHeaders.AUTHORIZATION, token).contentType(MediaType.APPLICATION_JSON).content(member))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
     void aNewRestaurantSignsUpAndRecoversItsPassword() throws Exception {
         var email = "owner-" + UUID.randomUUID().toString().substring(0, 8) + "@example.com";
         var registration = mockMvc.perform(post("/api/v1/restaurant-registrations").contentType(MediaType.APPLICATION_JSON)
