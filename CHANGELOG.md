@@ -5,7 +5,20 @@ All notable changes to the StockIA Platform API are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.0.0] - YYYY-MM-DD
+## [1.1.0] - 2026-11-30
+
+### Added
+- Plan limits that match the landing page: Esencial (1 user, 50 supplies, no AI), Profesional (5 users, AI forecast
+  and recommendations) and IoT Completo (unlimited users), checked by IAM, Stock Management and ML & Recommendations.
+- Stripe Checkout (test mode) to pay the plans, with a simulated gateway for local development and tests.
+- Demand forecast for today, the next 7 days or the next 30 days, with recursive lags after the seventh day.
+- Weather recommendations of today: what to prepare more or less of according to the Open-Meteo weather.
+- Sale price of the recipes and earnings by day, week and month in the dashboard.
+
+### Fixed
+- Spanish messages saved as UTF-8.
+
+## [1.0.0] - 2026-11-12
 
 ### Added
 - RESTful API with Spring Boot 3.5, Spring Data JPA and MySQL, organized by the eight bounded contexts of the

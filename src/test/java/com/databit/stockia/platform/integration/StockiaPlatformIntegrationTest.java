@@ -108,6 +108,17 @@ class StockiaPlatformIntegrationTest {
                 .andExpect(jsonPath("$.pendingAlerts").value(greaterThan(0)));
         mockMvc.perform(get("/api/v1/dashboard/weekly-savings").header(HttpHeaders.AUTHORIZATION, token))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.estimatedSavings").isNumber());
+        mockMvc.perform(get("/api/v1/dashboard/earnings").param("period", "MONTH").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.period").value("MONTH"))
+                .andExpect(jsonPath("$.series", hasSize(30)))
+                .andExpect(jsonPath("$.revenue").value(greaterThan(0.0)))
+                .andExpect(jsonPath("$.estimatedPrices").value(false))
+                .andExpect(jsonPath("$.topDishes[0].dishName").isNotEmpty());
+        mockMvc.perform(get("/api/v1/dashboard/earnings").param("period", "DAY").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.series", hasSize(1)));
+        mockMvc.perform(get("/api/v1/dashboard/earnings").param("period", "YEAR").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.title").value("InvalidPeriod"));
         mockMvc.perform(get("/api/v1/alerts").header(HttpHeaders.AUTHORIZATION, token))
                 .andExpect(status().isOk()).andExpect(jsonPath("$[0].message").isNotEmpty());
     }
@@ -124,8 +135,24 @@ class StockiaPlatformIntegrationTest {
                 .andExpect(jsonPath("$.weatherSource").value("climatology"))
                 .andExpect(jsonPath("$.dataPoints", hasSize(7)));
         mockMvc.perform(post("/api/v1/demand-forecasts").header(HttpHeaders.AUTHORIZATION, token).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"horizonDays\":9}"))
+                        .content("{\"horizonDays\":40}"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.title").value("InvalidHorizon"));
+        mockMvc.perform(post("/api/v1/demand-forecasts").header(HttpHeaders.AUTHORIZATION, token).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"period\":\"YEAR\"}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.title").value("InvalidPeriod"));
+        mockMvc.perform(post("/api/v1/demand-forecasts").header(HttpHeaders.AUTHORIZATION, token).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"period\":\"DAY\"}"))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.dataPoints", hasSize(1)));
+        mockMvc.perform(post("/api/v1/demand-forecasts").header(HttpHeaders.AUTHORIZATION, token).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"period\":\"MONTH\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.method").value("MACHINE_LEARNING"))
+                .andExpect(jsonPath("$.dataPoints", hasSize(30)));
+        mockMvc.perform(get("/api/v1/weather-recommendations/today").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.weatherSource").value("climatology"))
+                .andExpect(jsonPath("$.method").value("MACHINE_LEARNING"))
+                .andExpect(jsonPath("$.recommendations[0].action").isNotEmpty());
         mockMvc.perform(get("/api/v1/recommendations").header(HttpHeaders.AUTHORIZATION, token))
                 .andExpect(status().isOk()).andExpect(jsonPath("$[0].message").isNotEmpty());
     }
@@ -164,6 +191,45 @@ class StockiaPlatformIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.dishName").isArray())
                 .andExpect(jsonPath("$.errors.ingredients").isArray());
+    }
+
+    @Test
+    void theFreePlanLimitsUsersAndTheForecastUntilAPaidPlanIsBought() throws Exception {
+        var email = "plan-" + UUID.randomUUID().toString().substring(0, 8) + "@example.com";
+        var registration = mockMvc.perform(post("/api/v1/restaurant-registrations").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"Luis Rojas\",\"restaurantName\":\"El Huarique\",\"email\":\"%s\",\"password\":\"secret123\"}"
+                                .formatted(email)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        var token = "Bearer " + json(registration).get("token").asText();
+        mockMvc.perform(get("/api/v1/subscriptions/current/limits").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.planName").value("Esencial"))
+                .andExpect(jsonPath("$.maxUsers").value(1))
+                .andExpect(jsonPath("$.maxSupplies").value(50))
+                .andExpect(jsonPath("$.demandForecast").value(false));
+        var member = "{\"fullName\":\"Rosa Diaz\",\"email\":\"member-%s\",\"role\":\"EMPLOYEE\"}".formatted(email);
+        mockMvc.perform(post("/api/v1/users").header(HttpHeaders.AUTHORIZATION, token).contentType(MediaType.APPLICATION_JSON).content(member))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.title").value("PlanLimitReached"));
+        mockMvc.perform(post("/api/v1/demand-forecasts").header(HttpHeaders.AUTHORIZATION, token).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"horizonDays\":7}"))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.title").value("PlanUpgradeRequired"));
+
+        var plans = json(mockMvc.perform(get("/api/v1/plans")).andReturn().getResponse().getContentAsString());
+        var profesional = plans.get(1).get("id").asLong();
+        var checkout = mockMvc.perform(post("/api/v1/subscriptions/stripe-checkout").header(HttpHeaders.AUTHORIZATION, token)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"planId\":%d}".formatted(profesional)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.url").value(containsString("checkout=success")))
+                .andReturn().getResponse().getContentAsString();
+        var sessionId = json(checkout).get("sessionId").asText();
+        mockMvc.perform(post("/api/v1/subscriptions/stripe-checkout/%s/confirmation".formatted(sessionId)).header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.planId").value(profesional))
+                .andExpect(jsonPath("$.paymentMethod").value("STRIPE"));
+        mockMvc.perform(post("/api/v1/subscriptions/stripe-checkout/sim_unknown/confirmation").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isPaymentRequired()).andExpect(jsonPath("$.title").value("CheckoutNotPaid"));
+        mockMvc.perform(post("/api/v1/users").header(HttpHeaders.AUTHORIZATION, token).contentType(MediaType.APPLICATION_JSON).content(member))
+                .andExpect(status().isCreated());
     }
 
     @Test

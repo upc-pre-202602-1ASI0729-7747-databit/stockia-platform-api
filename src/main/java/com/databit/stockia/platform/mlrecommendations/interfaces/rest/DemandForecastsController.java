@@ -9,6 +9,7 @@ import com.databit.stockia.platform.mlrecommendations.application.internal.outbo
 import com.databit.stockia.platform.mlrecommendations.application.queries.GetDemandForecastsByRestaurantIdQuery;
 import com.databit.stockia.platform.mlrecommendations.application.queries.GetLatestDemandForecastQuery;
 import com.databit.stockia.platform.mlrecommendations.application.queryservices.DemandForecastQueryService;
+import com.databit.stockia.platform.mlrecommendations.domain.model.valueobjects.ForecastPeriod;
 import com.databit.stockia.platform.mlrecommendations.domain.services.DemandFeatureBuilder;
 import com.databit.stockia.platform.mlrecommendations.interfaces.rest.resources.DemandForecastResource;
 import com.databit.stockia.platform.mlrecommendations.interfaces.rest.resources.DemandModelResource;
@@ -66,11 +67,19 @@ public class DemandForecastsController {
                         messageSource.getMessage("ml.error.ForecastNotFound", null, LocaleContextHolder.getLocale())));
     }
 
-    @Operation(summary = "Generate a forecast", description = "Forecast for today and the next days with the ONNX model, the sales history "
-            + "and the Open-Meteo weather forecast. It also refreshes the purchase and menu recommendations")
+    @Operation(summary = "Generate a forecast", description = "Forecast for today (period DAY), 7 days (WEEK) or 30 days (MONTH) with the ONNX "
+            + "model, the sales history and the Open-Meteo weather forecast. It also refreshes the purchase and menu recommendations")
     @PostMapping
     public ResponseEntity<?> generateDemandForecast(@RequestBody(required = false) GenerateDemandForecastResource resource) {
-        var horizon = resource == null || resource.horizonDays() == null ? 7 : resource.horizonDays();
+        var horizon = 7;
+        if (resource != null && resource.period() != null) {
+            var period = ForecastPeriod.parse(resource.period());
+            if (period.isEmpty()) return ProblemDetails.response(HttpStatus.BAD_REQUEST, "InvalidPeriod",
+                    messageSource.getMessage("ml.error.InvalidPeriod", null, LocaleContextHolder.getLocale()));
+            horizon = period.get().days();
+        } else if (resource != null && resource.horizonDays() != null) {
+            horizon = resource.horizonDays();
+        }
         var result = commandService.handle(new GenerateDemandForecastCommand(currentUser.requireRestaurantId(), horizon));
         return MlRecommendationsHttpResponseMapper.toResponseEntity(result, messageSource, forecast -> ResponseEntity
                 .created(URI.create("/api/v1/demand-forecasts/latest")).body(DemandForecastResourceMapper.toResourceFromEntity(forecast)));

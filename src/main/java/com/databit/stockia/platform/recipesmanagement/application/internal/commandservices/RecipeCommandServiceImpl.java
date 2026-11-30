@@ -38,10 +38,10 @@ public class RecipeCommandServiceImpl implements RecipeCommandService {
         var lines = buildIngredients(command.restaurantId(), command.ingredients());
         if (lines.isFailure()) return Result.failure(lines.failure().orElseThrow());
         try {
-            var recipe = Recipe.create(command.restaurantId(), command.dishName(), lines.success().orElseThrow());
+            var recipe = Recipe.create(command.restaurantId(), command.dishName(), lines.success().orElseThrow(), command.salePrice());
             return Result.success(recipeRepository.save(recipe));
         } catch (IllegalArgumentException exception) {
-            return Result.failure(incomplete());
+            return Result.failure(invalid(exception));
         }
     }
 
@@ -53,10 +53,10 @@ public class RecipeCommandServiceImpl implements RecipeCommandService {
         var lines = buildIngredients(command.restaurantId(), command.ingredients());
         if (lines.isFailure()) return Result.failure(lines.failure().orElseThrow());
         try {
-            var recipe = found.get().update(command.dishName(), lines.success().orElseThrow());
+            var recipe = found.get().update(command.dishName(), lines.success().orElseThrow(), command.salePrice());
             return Result.success(recipeRepository.save(recipe));
         } catch (IllegalArgumentException exception) {
-            return Result.failure(incomplete());
+            return Result.failure(invalid(exception));
         }
     }
 
@@ -86,6 +86,13 @@ public class RecipeCommandServiceImpl implements RecipeCommandService {
             lines.put(info.inventoryItemId(), new RecipeIngredient(info.inventoryItemId(), info.name(), line.quantityRequired(), info.unit()));
         }
         return Result.success(new ArrayList<>(lines.values()));
+    }
+
+    /**
+     * The domain error key (RecipeIncomplete or SalePriceNegative) as the message.
+     */
+    private static CommandFailure invalid(IllegalArgumentException exception) {
+        return CommandFailure.withMessage(RecipesManagementError.INVALID_DATA, exception.getMessage());
     }
 
     private static CommandFailure incomplete() {

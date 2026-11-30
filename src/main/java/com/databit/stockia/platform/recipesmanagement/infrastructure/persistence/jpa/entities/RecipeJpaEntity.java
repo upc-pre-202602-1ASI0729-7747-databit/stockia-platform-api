@@ -13,6 +13,7 @@ import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -32,6 +33,12 @@ public class RecipeJpaEntity extends AuditableJpaEntity {
 
     @Column(nullable = false)
     private boolean active = true;
+
+    /**
+     * Menu price of one portion (soles); null until the administrator sets it.
+     */
+    @Column(name = "sale_price", precision = 18, scale = 2)
+    private BigDecimal salePrice;
 
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "RecipeIngredient", joinColumns = @JoinColumn(name = "recipe_id"))

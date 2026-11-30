@@ -2,5 +2,9 @@ package com.databit.stockia.platform.mlrecommendations.domain.model.valueobjects
 
 import java.util.List;
 
-public record DishPlan(String dishName, int projectedUnits, int unitsSoldLastWeek, List<IngredientNeed> ingredients) {
+/**
+ * A dish of the forecast: projected units over the horizon and units sold in the previous period of the
+ * same length (the last 7 days for a weekly forecast).
+ */
+public record DishPlan(String dishName, int projectedUnits, int unitsSoldPreviousPeriod, List<IngredientNeed> ingredients) {
 }

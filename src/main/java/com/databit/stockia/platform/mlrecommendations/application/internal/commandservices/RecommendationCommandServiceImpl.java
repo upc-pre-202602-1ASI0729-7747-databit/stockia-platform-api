@@ -56,7 +56,8 @@ public class RecommendationCommandServiceImpl implements RecommendationCommandSe
         var recipes = externalOperationsService.getActiveRecipes(command.restaurantId());
         var inventory = externalOperationsService.getInventory(command.restaurantId());
         var today = clock.today();
-        var lastWeek = externalOperationsService.getDailyUnitsByDish(command.restaurantId(), today.minusDays(7), today.minusDays(1));
+        var horizonDays = (int) Math.max(1, forecast.getDataPoints().stream().map(point -> point.date()).distinct().count());
+        var previousPeriod = externalOperationsService.getDailyUnitsByDish(command.restaurantId(), today.minusDays(horizonDays), today.minusDays(1));
         var projections = forecast.unitsByDish().entrySet().stream()
                 .sorted(Map.Entry.<String, Integer>comparingByValue().reversed()).toList();
         var dishes = new ArrayList<DishPlan>();
@@ -64,8 +65,9 @@ public class RecommendationCommandServiceImpl implements RecommendationCommandSe
             var recipe = recipes.stream().filter(candidate -> candidate.dishName().equals(projection.getKey())).findFirst();
             var ingredients = recipe.map(info -> info.ingredients().stream()
                     .map(line -> new IngredientNeed(line.productKey(), line.itemName(), line.unit(), line.quantityRequired())).toList()).orElse(List.of());
-            var soldLastWeek = lastWeek.stream().filter(row -> row.dishName().equals(projection.getKey())).mapToInt(row -> row.units()).sum();
-            dishes.add(new DishPlan(projection.getKey(), projection.getValue(), soldLastWeek, ingredients));
+            var soldPreviousPeriod = previousPeriod.stream().filter(row -> row.dishName().equals(projection.getKey()))
+                    .mapToInt(row -> row.units()).sum();
+            dishes.add(new DishPlan(projection.getKey(), projection.getValue(), soldPreviousPeriod, ingredients));
         }
         var stock = productStock(inventory);
         recommendationRepository.findPendingByRestaurantId(command.restaurantId()).forEach(recommendationRepository::delete);

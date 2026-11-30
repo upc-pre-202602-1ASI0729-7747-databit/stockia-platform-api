@@ -1,6 +1,7 @@
 package com.databit.stockia.platform.subscriptionpayments.application.internal.queryservices;
 
 import com.databit.stockia.platform.subscriptionpayments.application.queries.GetAllPlansQuery;
+import com.databit.stockia.platform.subscriptionpayments.application.queries.GetCurrentPlanByRestaurantIdQuery;
 import com.databit.stockia.platform.subscriptionpayments.application.queries.GetSubscriptionByRestaurantIdQuery;
 import com.databit.stockia.platform.subscriptionpayments.application.queryservices.SubscriptionQueryService;
 import com.databit.stockia.platform.subscriptionpayments.domain.model.aggregates.Plan;
@@ -33,5 +34,13 @@ public class SubscriptionQueryServiceImpl implements SubscriptionQueryService {
     @Transactional(readOnly = true)
     public Optional<RestaurantSubscription> handle(GetSubscriptionByRestaurantIdQuery query) {
         return subscriptionRepository.findByRestaurantId(query.restaurantId());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<Plan> handle(GetCurrentPlanByRestaurantIdQuery query) {
+        return subscriptionRepository.findByRestaurantId(query.restaurantId())
+                .flatMap(subscription -> planRepository.findById(subscription.getPlanId()))
+                .or(planRepository::findFreePlan);
     }
 }
