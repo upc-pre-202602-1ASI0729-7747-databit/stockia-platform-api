@@ -24,7 +24,7 @@ public final class IamHttpResponseMapper {
             case INVALID_CREDENTIALS -> HttpStatus.UNAUTHORIZED;
             case ACCOUNT_LOCKED -> HttpStatus.LOCKED;
             case INVALID_RESET_CODE, CURRENT_PASSWORD_INVALID, SAME_PASSWORD -> HttpStatus.UNPROCESSABLE_ENTITY;
-            case EMAIL_ALREADY_TAKEN, LAST_ADMINISTRATOR, CANNOT_REMOVE_YOURSELF -> HttpStatus.CONFLICT;
+            case EMAIL_ALREADY_TAKEN, LAST_ADMINISTRATOR, CANNOT_REMOVE_YOURSELF, PLAN_LIMIT_REACHED -> HttpStatus.CONFLICT;
             case USER_NOT_FOUND -> HttpStatus.NOT_FOUND;
             case DATABASE_ERROR -> HttpStatus.INTERNAL_SERVER_ERROR;
         };

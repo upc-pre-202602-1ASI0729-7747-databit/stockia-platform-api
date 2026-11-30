@@ -1,5 +1,6 @@
 package com.databit.stockia.platform.iam.application.internal.commandservices;
 
+import com.databit.stockia.platform.iam.application.internal.outboundservices.acl.ExternalSubscriptionService;
 import com.databit.stockia.platform.shared.application.result.CommandFailure;
 import com.databit.stockia.platform.shared.application.result.Result;
 import com.databit.stockia.platform.shared.application.time.RestaurantClock;
@@ -41,19 +42,23 @@ public class UserCommandServiceImpl implements UserCommandService {
     private final TokenService tokenService;
     private final HashingService hashingService;
     private final ExternalNotificationService externalNotificationService;
+    private final ExternalSubscriptionService externalSubscriptionService;
     private final RestaurantClock clock;
     private final MessageSource messageSource;
     private final String resetLinkBaseUrl;
     private final boolean exposeSimulatedEmail;
 
     public UserCommandServiceImpl(UserRepository userRepository, TokenService tokenService, HashingService hashingService,
-                                  ExternalNotificationService externalNotificationService, RestaurantClock clock, MessageSource messageSource,
+                                  ExternalNotificationService externalNotificationService,
+                                  ExternalSubscriptionService externalSubscriptionService,
+                                  RestaurantClock clock, MessageSource messageSource,
                                   @Value("${stockia.iam.password-reset.reset-link-base-url:http://localhost:4200}") String resetLinkBaseUrl,
                                   @Value("${stockia.iam.password-reset.expose-simulated-email:true}") boolean exposeSimulatedEmail) {
         this.userRepository = userRepository;
         this.tokenService = tokenService;
         this.hashingService = hashingService;
         this.externalNotificationService = externalNotificationService;
+        this.externalSubscriptionService = externalSubscriptionService;
         this.clock = clock;
         this.messageSource = messageSource;
         this.resetLinkBaseUrl = resetLinkBaseUrl.replaceAll("/+$", "");
@@ -147,6 +152,13 @@ public class UserCommandServiceImpl implements UserCommandService {
     public Result<User, CommandFailure> handle(InviteMemberCommand command) {
         var email = User.normalizeEmail(command.email());
         if (userRepository.existsByEmail(email)) return Result.failure(CommandFailure.of(IamError.EMAIL_ALREADY_TAKEN, email));
+
+        var limits = externalSubscriptionService.getPlanLimits(command.restaurantId());
+        var members = userRepository.findAllByRestaurantId(command.restaurantId()).size();
+        if (!limits.allowsUsers(members))
+            return Result.failure(CommandFailure.of(IamError.PLAN_LIMIT_REACHED, limits.planName(), limits.maxUsers())
+                    .withDetails(Map.of("plan", limits.planName(), "maxUsers", limits.maxUsers(), "currentUsers", members)));
+
         return Result.success(userRepository.save(User.create(command.fullName(), email, hashingService.encode(command.temporaryPassword()),
                 command.restaurantId(), command.role())));
     }
