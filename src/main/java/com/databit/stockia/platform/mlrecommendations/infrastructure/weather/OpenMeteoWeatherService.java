@@ -18,12 +18,17 @@ import java.util.stream.IntStream;
 
 /**
  * Open-Meteo forecast API (https://open-meteo.com): free, no API key — the third-party service of the
- * platform. Any network error or missing day falls back to Lima's climatology, so a forecast is always
- * produced.
+ * platform. It forecasts up to 16 days; later days, any network error or a missing day fall back to
+ * Lima's climatology, so a forecast is always produced.
  */
 @Slf4j
 @Service
 public class OpenMeteoWeatherService implements WeatherForecastService {
+    /**
+     * Longest forecast Open-Meteo answers.
+     */
+    static final int MAX_FORECAST_DAYS = 16;
+
     private final boolean enabled;
     private final String forecastUrl;
     private final RestClient restClient;
@@ -42,9 +47,10 @@ public class OpenMeteoWeatherService implements WeatherForecastService {
     public List<DailyWeather> getDailyForecast(double latitude, double longitude, LocalDate from, int days) {
         var result = new ArrayList<>(IntStream.range(0, days).mapToObj(offset -> LimaClimatology.forDate(from.plusDays(offset))).toList());
         if (!enabled) return result;
+        var requestedDays = Math.min(days, MAX_FORECAST_DAYS);
         var url = String.format(Locale.ROOT,
                 "%s?latitude=%s&longitude=%s&daily=temperature_2m_max,precipitation_sum,weather_code&timezone=America%%2FLima&start_date=%s&end_date=%s",
-                forecastUrl, latitude, longitude, from, from.plusDays(days - 1L));
+                forecastUrl, latitude, longitude, from, from.plusDays(requestedDays - 1L));
         try {
             var body = restClient.get().uri(URI.create(url)).retrieve().body(JsonNode.class);
             if (body == null) return result;
@@ -64,5 +70,10 @@ public class OpenMeteoWeatherService implements WeatherForecastService {
             log.warn("Open-Meteo not available ({}); using Lima climatology", exception.getMessage());
         }
         return result;
+    }
+
+    @Override
+    public DailyWeather getSeasonalNormal(LocalDate date) {
+        return LimaClimatology.forDate(date);
     }
 }

@@ -16,7 +16,8 @@ import java.util.List;
  *     <li>Purchase: projected need of a supply (projected portions times quantity per portion) greater
  *     than its usable stock (lots not expired).</li>
  *     <li>Menu: dishes whose projection grows 15% or more (highlight them) or falls 20% or more
- *     (promote them to avoid waste) against last week's sales.</li>
+ *     (promote them to avoid waste) against the sales of the previous period
+ *     of the same length.</li>
  * </ul>
  */
 public final class RecommendationPolicy {
@@ -51,9 +52,9 @@ public final class RecommendationPolicy {
                     new LocalizedMessage("recommendation.purchase.impact", List.of(mainDish))));
         }
         for (var dish : dishes) {
-            if (dish.unitsSoldLastWeek() <= 0) continue;
-            var change = BigDecimal.valueOf(dish.projectedUnits() - dish.unitsSoldLastWeek())
-                    .divide(BigDecimal.valueOf(dish.unitsSoldLastWeek()), 10, RoundingMode.HALF_UP);
+            if (dish.unitsSoldPreviousPeriod() <= 0) continue;
+            var change = BigDecimal.valueOf(dish.projectedUnits() - dish.unitsSoldPreviousPeriod())
+                    .divide(BigDecimal.valueOf(dish.unitsSoldPreviousPeriod()), 10, RoundingMode.HALF_UP);
             if (change.compareTo(GROWTH_THRESHOLD) >= 0)
                 proposals.add(new RecommendationProposal(RecommendationType.MENU_ADJUSTMENT,
                         new LocalizedMessage("recommendation.menu.growth.message", List.of(dish.dishName(), percent(change))),
