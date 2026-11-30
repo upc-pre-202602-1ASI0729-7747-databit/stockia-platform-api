@@ -137,10 +137,10 @@ public class DemoDataSeeder {
         var items = List.of(expiredChicken, flour, cheese, tomato, beef, lettuce, potato, freshChicken, cream, pasta);
 
         var recipes = List.of(
-                recipeRepository.save(Recipe.create(restaurantId, "Margherita Pizza", List.of(line(flour, "0.3"), line(cheese, "0.2"), line(tomato, "0.15")))),
-                recipeRepository.save(Recipe.create(restaurantId, "Lomo Saltado", List.of(line(beef, "0.25"), line(potato, "0.3"), line(tomato, "0.1")))),
-                recipeRepository.save(Recipe.create(restaurantId, "Chicken Caesar Salad", List.of(line(freshChicken, "0.18"), line(lettuce, "0.12")))),
-                recipeRepository.save(Recipe.create(restaurantId, "Fettuccine Alfredo", List.of(line(pasta, "0.15"), line(cream, "0.1")))));
+                recipeRepository.save(Recipe.create(restaurantId, "Margherita Pizza", List.of(line(flour, "0.3"), line(cheese, "0.2"), line(tomato, "0.15")), new BigDecimal("32"))),
+                recipeRepository.save(Recipe.create(restaurantId, "Lomo Saltado", List.of(line(beef, "0.25"), line(potato, "0.3"), line(tomato, "0.1")), new BigDecimal("38"))),
+                recipeRepository.save(Recipe.create(restaurantId, "Chicken Caesar Salad", List.of(line(freshChicken, "0.18"), line(lettuce, "0.12")), new BigDecimal("24"))),
+                recipeRepository.save(Recipe.create(restaurantId, "Fettuccine Alfredo", List.of(line(pasta, "0.15"), line(cream, "0.1")), new BigDecimal("30"))));
         var recentSales = seedSalesHistory(restaurantId, recipes, items, today);
         seedConsumptionLog(restaurantId, recipes, items, recentSales);
         return restaurantId;
