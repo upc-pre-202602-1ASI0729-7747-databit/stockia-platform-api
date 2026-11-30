@@ -1,13 +1,15 @@
 package com.databit.stockia.platform.iam.application.internal.outboundservices.acl;
 
+import org.springframework.stereotype.Service;
+
 import com.databit.stockia.platform.subscriptionpayments.interfaces.acl.SubscriptionContextFacade;
 import com.databit.stockia.platform.subscriptionpayments.interfaces.acl.SubscriptionContextFacade.PlanLimitsInfo;
-import org.springframework.stereotype.Service;
 
 /**
  * Anti-corruption layer towards Subscription &amp; Payments: how many users the plan allows.
+ * Named bean: Restaurant Registration has another ExternalSubscriptionService.
  */
-@Service
+@Service("iamExternalSubscriptionService")
 public class ExternalSubscriptionService {
     private final SubscriptionContextFacade subscriptionContextFacade;
 
