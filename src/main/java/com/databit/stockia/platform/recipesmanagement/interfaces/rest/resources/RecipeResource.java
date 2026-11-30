@@ -4,7 +4,8 @@ import java.math.BigDecimal;
 import java.util.List;
 
 /**
- * A dish. Price = sum of the ingredients (required quantity times the unit cost of the freshest usable lot).
+ * price: cost of the ingredients of one portion today; salePrice: menu price (null when not set).
  */
-public record RecipeResource(Long id, String dishName, boolean active, List<RecipeIngredientResource> ingredients, BigDecimal price) {
+public record RecipeResource(Long id, String dishName, boolean active, List<RecipeIngredientResource> ingredients, BigDecimal price,
+                             BigDecimal salePrice) {
 }

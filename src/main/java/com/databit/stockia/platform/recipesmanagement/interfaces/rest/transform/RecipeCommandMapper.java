@@ -16,10 +16,10 @@ public final class RecipeCommandMapper {
     }
 
     public static CreateRecipeCommand toCreateCommand(SaveRecipeResource resource, Long restaurantId) {
-        return new CreateRecipeCommand(restaurantId, resource.dishName(), lines(resource));
+        return new CreateRecipeCommand(restaurantId, resource.dishName(), lines(resource), resource.salePrice());
     }
 
     public static UpdateRecipeCommand toUpdateCommand(SaveRecipeResource resource, Long id, Long restaurantId) {
-        return new UpdateRecipeCommand(id, restaurantId, resource.dishName(), lines(resource));
+        return new UpdateRecipeCommand(id, restaurantId, resource.dishName(), lines(resource), resource.salePrice());
     }
 }

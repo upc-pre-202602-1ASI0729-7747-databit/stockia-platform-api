@@ -13,6 +13,6 @@ public final class RecipeResourceMapper {
     public static RecipeResource toResourceFromEntity(Recipe recipe, BigDecimal price) {
         return new RecipeResource(recipe.getId(), recipe.getDishName(), recipe.isActive(), recipe.getIngredients().stream()
                 .map(line -> new RecipeIngredientResource(line.inventoryItemId(), line.inventoryItemName(), line.quantityRequired(), line.unit()))
-                .toList(), price);
+                .toList(), price, recipe.getSalePrice());
     }
 }
