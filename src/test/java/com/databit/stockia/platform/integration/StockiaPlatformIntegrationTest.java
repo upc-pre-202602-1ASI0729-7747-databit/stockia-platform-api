@@ -108,6 +108,17 @@ class StockiaPlatformIntegrationTest {
                 .andExpect(jsonPath("$.pendingAlerts").value(greaterThan(0)));
         mockMvc.perform(get("/api/v1/dashboard/weekly-savings").header(HttpHeaders.AUTHORIZATION, token))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.estimatedSavings").isNumber());
+        mockMvc.perform(get("/api/v1/dashboard/earnings").param("period", "MONTH").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.period").value("MONTH"))
+                .andExpect(jsonPath("$.series", hasSize(30)))
+                .andExpect(jsonPath("$.revenue").value(greaterThan(0.0)))
+                .andExpect(jsonPath("$.estimatedPrices").value(false))
+                .andExpect(jsonPath("$.topDishes[0].dishName").isNotEmpty());
+        mockMvc.perform(get("/api/v1/dashboard/earnings").param("period", "DAY").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.series", hasSize(1)));
+        mockMvc.perform(get("/api/v1/dashboard/earnings").param("period", "YEAR").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.title").value("InvalidPeriod"));
         mockMvc.perform(get("/api/v1/alerts").header(HttpHeaders.AUTHORIZATION, token))
                 .andExpect(status().isOk()).andExpect(jsonPath("$[0].message").isNotEmpty());
     }
