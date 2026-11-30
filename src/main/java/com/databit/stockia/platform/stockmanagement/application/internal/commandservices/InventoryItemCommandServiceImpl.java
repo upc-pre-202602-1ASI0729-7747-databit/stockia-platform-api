@@ -10,6 +10,7 @@ import com.databit.stockia.platform.stockmanagement.application.commands.DeleteI
 import com.databit.stockia.platform.stockmanagement.application.commands.UpdateInventoryItemCommand;
 import com.databit.stockia.platform.stockmanagement.application.commandservices.InventoryItemCommandService;
 import com.databit.stockia.platform.stockmanagement.application.commandservices.StockManagementError;
+import com.databit.stockia.platform.stockmanagement.application.internal.outboundservices.acl.ExternalSubscriptionService;
 import com.databit.stockia.platform.stockmanagement.domain.model.aggregates.InventoryItem;
 import com.databit.stockia.platform.stockmanagement.domain.model.aggregates.StockConsumption;
 import com.databit.stockia.platform.stockmanagement.domain.repositories.InventoryItemRepository;
@@ -18,6 +19,9 @@ import com.databit.stockia.platform.stockmanagement.domain.services.StockAllocat
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * Add, modify and remove supplies and take out what a sale consumes. Every stock change publishes
@@ -29,14 +33,16 @@ public class InventoryItemCommandServiceImpl implements InventoryItemCommandServ
     private final StockConsumptionRepository stockConsumptionRepository;
     private final RestaurantClock clock;
     private final ApplicationEventPublisher eventPublisher;
+    private final ExternalSubscriptionService externalSubscriptionService;
 
     public InventoryItemCommandServiceImpl(InventoryItemRepository inventoryItemRepository,
                                            StockConsumptionRepository stockConsumptionRepository, RestaurantClock clock,
-                                           ApplicationEventPublisher eventPublisher) {
+                                           ApplicationEventPublisher eventPublisher, ExternalSubscriptionService externalSubscriptionService) {
         this.inventoryItemRepository = inventoryItemRepository;
         this.stockConsumptionRepository = stockConsumptionRepository;
         this.clock = clock;
         this.eventPublisher = eventPublisher;
+        this.externalSubscriptionService = externalSubscriptionService;
     }
 
     @Override
@@ -49,6 +55,12 @@ public class InventoryItemCommandServiceImpl implements InventoryItemCommandServ
         } catch (IllegalArgumentException exception) {
             return Result.failure(invalidData(exception));
         }
+        var supplies = inventoryItemRepository.findAllByRestaurantId(command.restaurantId()).stream()
+                .map(InventoryItem::productKey).collect(Collectors.toSet());
+        var limits = externalSubscriptionService.getPlanLimits(command.restaurantId());
+        if (!supplies.contains(item.productKey()) && !limits.allowsSupplies(supplies.size()))
+            return Result.failure(CommandFailure.of(StockManagementError.PLAN_LIMIT_REACHED, limits.planName(), limits.maxSupplies())
+                    .withDetails(Map.of("plan", limits.planName(), "maxSupplies", limits.maxSupplies(), "currentSupplies", supplies.size())));
         return Result.success(saveAndPublish(item));
     }
 

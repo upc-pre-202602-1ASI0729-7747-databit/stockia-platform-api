@@ -20,7 +20,9 @@ public final class SubscriptionPaymentsHttpResponseMapper {
         return switch (subscriptionError) {
             case PLAN_NOT_FOUND, SUBSCRIPTION_NOT_FOUND -> HttpStatus.NOT_FOUND;
             case INVALID_PAYMENT_METHOD -> HttpStatus.BAD_REQUEST;
-            case PAYMENT_REJECTED -> HttpStatus.PAYMENT_REQUIRED;
+            case PAYMENT_REJECTED, CHECKOUT_NOT_PAID -> HttpStatus.PAYMENT_REQUIRED;
+            case CHECKOUT_REQUIRED -> HttpStatus.CONFLICT;
+            case PAYMENT_PROVIDER_UNAVAILABLE -> HttpStatus.BAD_GATEWAY;
         };
     }
 

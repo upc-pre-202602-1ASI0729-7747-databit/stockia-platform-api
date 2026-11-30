@@ -24,6 +24,7 @@ public final class StockManagementHttpResponseMapper {
             case INVENTORY_ITEM_NOT_FOUND -> HttpStatus.NOT_FOUND;
             case INVALID_DATA -> HttpStatus.BAD_REQUEST;
             case INSUFFICIENT_STOCK -> HttpStatus.UNPROCESSABLE_ENTITY;
+            case PLAN_LIMIT_REACHED -> HttpStatus.CONFLICT;
         };
     }
 

@@ -21,6 +21,7 @@ public final class MlRecommendationsHttpResponseMapper {
             case NO_DISHES -> HttpStatus.UNPROCESSABLE_ENTITY;
             case INVALID_HORIZON -> HttpStatus.BAD_REQUEST;
             case RECOMMENDATION_NOT_FOUND -> HttpStatus.NOT_FOUND;
+            case PLAN_UPGRADE_REQUIRED -> HttpStatus.FORBIDDEN;
         };
     }
 

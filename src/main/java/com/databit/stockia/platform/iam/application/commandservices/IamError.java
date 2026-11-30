@@ -15,6 +15,7 @@ public enum IamError implements ApplicationError {
     SAME_PASSWORD,
     LAST_ADMINISTRATOR,
     CANNOT_REMOVE_YOURSELF,
+    PLAN_LIMIT_REACHED,
     DATABASE_ERROR;
 
     @Override
