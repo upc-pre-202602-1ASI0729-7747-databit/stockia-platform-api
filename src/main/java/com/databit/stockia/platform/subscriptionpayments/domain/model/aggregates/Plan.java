@@ -1,5 +1,7 @@
 package com.databit.stockia.platform.subscriptionpayments.domain.model.aggregates;
 
+import com.databit.stockia.platform.subscriptionpayments.domain.model.valueobjects.PlanLimits;
+
 import java.math.BigDecimal;
 import java.util.List;
 
@@ -37,6 +39,13 @@ public class Plan {
      */
     public boolean isFree() {
         return monthlyPrice.signum() == 0;
+    }
+
+    /**
+     * @return users, supplies and features this plan allows
+     */
+    public PlanLimits limits() {
+        return PlanLimits.of(name, monthlyPrice);
     }
 
     public Long getId() { return id; }
