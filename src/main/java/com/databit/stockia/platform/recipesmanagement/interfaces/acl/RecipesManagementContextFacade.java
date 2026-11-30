@@ -33,6 +33,13 @@ public interface RecipesManagementContextFacade {
     }
 
     /**
+     * Portions of a dish sold on a local day (confirmed sales): cost of their ingredients when they were
+     * sold and the current menu price of the dish (null when it has none).
+     */
+    record DishSalesLine(LocalDate date, String dishName, int portions, BigDecimal cost, BigDecimal salePrice) {
+    }
+
+    /**
      * Active dishes with their ingredients and price — ML &amp; Recommendations.
      */
     List<RecipeInfo> getActiveRecipes(Long restaurantId);
@@ -45,4 +52,9 @@ public interface RecipesManagementContextFacade {
     SalesSummary getSummary(Long restaurantId);
 
     SalesPeriodSummary getSalesBetween(Long restaurantId, LocalDate from, LocalDate to);
+
+    /**
+     * Sales per day and dish between two local dates (inclusive) — Analytics &amp; Dashboard earnings.
+     */
+    List<DishSalesLine> getDishSalesBetween(Long restaurantId, LocalDate from, LocalDate to);
 }

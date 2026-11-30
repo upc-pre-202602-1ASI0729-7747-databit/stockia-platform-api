@@ -16,6 +16,7 @@ public class RecipePersistenceMapper {
         entity.setRestaurantId(recipe.getRestaurantId());
         entity.setDishName(recipe.getDishName());
         entity.setActive(recipe.isActive());
+        entity.setSalePrice(recipe.getSalePrice());
         entity.setIngredients(new ArrayList<>(recipe.getIngredients().stream().map(line -> {
             var row = new RecipeIngredientEmbeddable();
             row.setInventoryItemId(line.inventoryItemId());
@@ -30,6 +31,6 @@ public class RecipePersistenceMapper {
     public Recipe toDomain(RecipeJpaEntity entity) {
         return Recipe.rehydrate(entity.getId(), entity.getRestaurantId(), entity.getDishName(), entity.isActive(),
                 entity.getIngredients().stream().map(row -> new RecipeIngredient(row.getInventoryItemId(), row.getInventoryItemName(),
-                        row.getQuantityRequired(), row.getUnit())).toList());
+                        row.getQuantityRequired(), row.getUnit())).toList(), entity.getSalePrice());
     }
 }

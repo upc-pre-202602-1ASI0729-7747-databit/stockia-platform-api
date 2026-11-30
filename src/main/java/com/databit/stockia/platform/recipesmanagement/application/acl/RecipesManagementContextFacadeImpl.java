@@ -13,6 +13,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -60,7 +62,7 @@ public class RecipesManagementContextFacadeImpl implements RecipesManagementCont
                 units.computeIfAbsent(day, ignored -> new TreeMap<>()).merge(line.dishName(), line.quantity(), Integer::sum);
         }
         return units.entrySet().stream().flatMap(day -> day.getValue().entrySet().stream()
-                .map(dish -> new DailyDishSales(day.getKey(), dish.getKey(), dish.getValue())))
+                        .map(dish -> new DailyDishSales(day.getKey(), dish.getKey(), dish.getValue())))
                 .sorted(Comparator.comparing(DailyDishSales::date)).toList();
     }
 
@@ -78,6 +80,29 @@ public class RecipesManagementContextFacadeImpl implements RecipesManagementCont
     public SalesPeriodSummary getSalesBetween(Long restaurantId, LocalDate from, LocalDate to) {
         var sales = confirmedSales(restaurantId, from, to);
         return new SalesPeriodSummary(from, to, sales.size(), sales.stream().mapToInt(Sale::portions).sum(), sum(sales));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<DishSalesLine> getDishSalesBetween(Long restaurantId, LocalDate from, LocalDate to) {
+        Map<Long, BigDecimal> salePrices = new HashMap<>();
+        recipeRepository.findAllByRestaurantId(restaurantId).forEach(recipe -> salePrices.put(recipe.getId(), recipe.getSalePrice()));
+        record Key(LocalDate date, String dishName, Long recipeId) {
+        }
+        Map<Key, int[]> portions = new LinkedHashMap<>();
+        Map<Key, BigDecimal> costs = new LinkedHashMap<>();
+        for (var sale : confirmedSales(restaurantId, from, to)) {
+            var day = clock.localDateOf(sale.getSaleDate());
+            for (SaleLineItem line : sale.getLineItems()) {
+                var key = new Key(day, line.dishName(), line.recipeId());
+                portions.computeIfAbsent(key, ignored -> new int[1])[0] += line.quantity();
+                costs.merge(key, line.subtotal(), BigDecimal::add);
+            }
+        }
+        return portions.entrySet().stream()
+                .map(entry -> new DishSalesLine(entry.getKey().date(), entry.getKey().dishName(), entry.getValue()[0], costs.get(entry.getKey()),
+                        entry.getKey().recipeId() == null ? null : salePrices.get(entry.getKey().recipeId())))
+                .sorted(Comparator.comparing(DishSalesLine::date).thenComparing(DishSalesLine::dishName)).toList();
     }
 
     private List<Sale> confirmedSales(Long restaurantId, LocalDate from, LocalDate to) {

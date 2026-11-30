@@ -2,9 +2,11 @@ package com.databit.stockia.platform.analyticsdashboard.application.internal.que
 
 import com.databit.stockia.platform.shared.application.time.RestaurantClock;
 import com.databit.stockia.platform.analyticsdashboard.application.queries.GetDashboardSummaryQuery;
+import com.databit.stockia.platform.analyticsdashboard.application.queries.GetEarningsQuery;
 import com.databit.stockia.platform.analyticsdashboard.application.queries.GetWeeklySavingsQuery;
 import com.databit.stockia.platform.analyticsdashboard.application.queryservices.DashboardQueryService;
 import com.databit.stockia.platform.analyticsdashboard.domain.model.valueobjects.*;
+import com.databit.stockia.platform.analyticsdashboard.domain.services.EarningsCalculator;
 import com.databit.stockia.platform.analyticsdashboard.domain.services.WeeklySavingsCalculator;
 import com.databit.stockia.platform.mlrecommendations.interfaces.acl.MlRecommendationsContextFacade;
 import com.databit.stockia.platform.mlrecommendations.interfaces.acl.MlRecommendationsContextFacade.DishProjection;
@@ -76,5 +78,15 @@ public class DashboardQueryServiceImpl implements DashboardQueryService {
                 new SalesTotals(previous.confirmedSales(), previous.portionsSold(), previous.revenue()),
                 forecast.map(summary -> summary.dishes().stream().mapToInt(DishProjection::totalUnits).sum()).orElse(0),
                 forecast.map(MlRecommendationsContextFacade.ForecastSummary::confidenceScore).orElse(null));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Earnings handle(GetEarningsQuery query) {
+        var today = clock.today();
+        var previous = EarningsCalculator.previousRange(query.period(), today);
+        var sales = recipesManagementContextFacade.getDishSalesBetween(query.restaurantId(), previous.from(), today).stream()
+                .map(line -> new DishSale(line.date(), line.dishName(), line.portions(), line.cost(), line.salePrice())).toList();
+        return EarningsCalculator.calculate(query.period(), today, sales);
     }
 }
