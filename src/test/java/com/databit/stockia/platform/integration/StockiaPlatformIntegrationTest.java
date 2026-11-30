@@ -124,8 +124,24 @@ class StockiaPlatformIntegrationTest {
                 .andExpect(jsonPath("$.weatherSource").value("climatology"))
                 .andExpect(jsonPath("$.dataPoints", hasSize(7)));
         mockMvc.perform(post("/api/v1/demand-forecasts").header(HttpHeaders.AUTHORIZATION, token).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"horizonDays\":9}"))
+                        .content("{\"horizonDays\":40}"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.title").value("InvalidHorizon"));
+        mockMvc.perform(post("/api/v1/demand-forecasts").header(HttpHeaders.AUTHORIZATION, token).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"period\":\"YEAR\"}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.title").value("InvalidPeriod"));
+        mockMvc.perform(post("/api/v1/demand-forecasts").header(HttpHeaders.AUTHORIZATION, token).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"period\":\"DAY\"}"))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.dataPoints", hasSize(1)));
+        mockMvc.perform(post("/api/v1/demand-forecasts").header(HttpHeaders.AUTHORIZATION, token).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"period\":\"MONTH\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.method").value("MACHINE_LEARNING"))
+                .andExpect(jsonPath("$.dataPoints", hasSize(30)));
+        mockMvc.perform(get("/api/v1/weather-recommendations/today").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.weatherSource").value("climatology"))
+                .andExpect(jsonPath("$.method").value("MACHINE_LEARNING"))
+                .andExpect(jsonPath("$.recommendations[0].action").isNotEmpty());
         mockMvc.perform(get("/api/v1/recommendations").header(HttpHeaders.AUTHORIZATION, token))
                 .andExpect(status().isOk()).andExpect(jsonPath("$[0].message").isNotEmpty());
     }
