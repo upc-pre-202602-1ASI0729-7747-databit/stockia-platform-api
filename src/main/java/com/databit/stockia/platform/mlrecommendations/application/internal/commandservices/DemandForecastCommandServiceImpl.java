@@ -71,6 +71,8 @@ public class DemandForecastCommandServiceImpl implements DemandForecastCommandSe
     public Result<DemandForecast, CommandFailure> handle(GenerateDemandForecastCommand command) {
         if (command.horizonDays() < 1 || command.horizonDays() > DemandFeatureBuilder.MINIMUM_LAG_DAYS)
             return Result.failure(CommandFailure.of(MlRecommendationsError.INVALID_HORIZON));
+        var plan = externalOperationsService.getPlanLimits(command.restaurantId());
+        if (!plan.demandForecast()) return Result.failure(CommandFailure.of(MlRecommendationsError.PLAN_UPGRADE_REQUIRED, plan.planName()));
         var dishes = externalOperationsService.getActiveRecipes(command.restaurantId()).stream().map(RecipeInfo::dishName).distinct().toList();
         if (dishes.isEmpty()) return Result.failure(CommandFailure.of(MlRecommendationsError.NO_DISHES));
         var today = clock.today();
