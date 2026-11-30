@@ -119,6 +119,8 @@ public class DemoDataSeeder {
         userRepository.save(User.create("Jesus Miranda", EMPLOYEE_EMAIL, hashingService.encode(DEMO_PASSWORD), restaurantId, UserRole.EMPLOYEE));
         restaurantRepository.save(restaurant.linkOwner(admin.getId()));
         subscriptionContextFacade.createDefaultSubscription(restaurantId);
+        // The demo shows the AI forecast and has 2 users: the Profesional plan allows both.
+        subscriptionContextFacade.assignPlanWithoutPayment(restaurantId, "Profesional");
 
         // An expired chicken lot and a fresh one: sales must use the fresh lot.
         var expiredChicken = item(restaurantId, "Chicken breast", "kg", "18", "10", StorageType.REFRIGERATED, 4, "14.5", today, today.minusDays(3));
